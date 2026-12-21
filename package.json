@@ -1,0 +1,21 @@
+{
+  "dependencies": {
+    "express": "^4.21.2",
+    "redis": "^4.7.0",
+    "ws": "^8.18.0"
+  },
+  "description": "Krikbuzz Live \u2014 a real-time cricket match centre with sequenced ball-by-ball feed, predictions, moderated fan chat and grounded AI.",
+  "engines": {
+    "node": "24.x"
+  },
+  "license": "MIT",
+  "main": "src/server.js",
+  "name": "krikbuzz-live",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

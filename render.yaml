@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@krikbuzz.live
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: BALL_INTERVAL_MS
+        value: "2500"
+      # Optional: uncomment to enable LLM-rephrased commentary / Ask.
+      # - key: GROQ_API_KEY
+      #   sync: false
