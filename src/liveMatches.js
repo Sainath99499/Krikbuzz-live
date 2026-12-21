@@ -93,5 +93,107 @@ export function createLiveMatches(options = {}) {
     return inflight;
   }
 
-  return { getMatches };
+  const scorecardCache = new Map();
+  async function getScorecard(match) {
+    const hit = scorecardCache.get(match.id);
+    if (hit && Date.now() - hit.fetchedAt < ttlMs) return hit.data;
+    const summaryUrl = `https://site.api.espn.com/apis/site/v2/sports/cricket/${match.seriesId}/summary?event=${match.eventId}`;
+    const res = await fetch(summaryUrl, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error(`scorecard HTTP ${res.status}`);
+    const data = normalizeScorecard(await res.json(), match);
+    scorecardCache.set(match.id, { data, fetchedAt: Date.now() });
+    return data;
+  }
+
+  return { getMatches, getScorecard };
+}
+
+function statMap(categories) {
+  const map = {};
+  for (const stat of categories?.[0]?.stats || []) map[stat.name] = stat;
+  return map;
+}
+const num = (stat) => (stat == null ? null : Number(stat.value));
+const cleanDismissal = (text) => String(text || '').replace(/&dagger;/g, '†').trim();
+
+export function normalizeScorecard(payload, match) {
+  const competitors = payload?.header?.competitions?.[0]?.competitors || [];
+  const rosters = payload?.rosters || [];
+  const innings = [];
+
+  for (const competitor of competitors) {
+    for (const line of competitor.linescores || []) {
+      if (!line.isBatting) continue;
+      const period = line.period;
+      const teamStats = statMap(line.statistics?.categories);
+      const battingTeam = competitor.team?.displayName || '';
+      const battingRoster = rosters.find((r) => r.team?.displayName === battingTeam);
+      const bowlingRoster = rosters.find((r) => r.team?.displayName !== battingTeam);
+
+      const batting = [];
+      for (const player of battingRoster?.roster || []) {
+        const inner = (player.linescores || []).find((l) => l.period === period)?.linescores?.[0];
+        if (!inner) continue;
+        const stats = statMap(inner.statistics?.categories);
+        if (num(stats.batted) !== 1) continue;
+        batting.push({
+          name: player.athlete?.displayName || '',
+          dismissal: cleanDismissal(inner.statistics?.batting?.outDetails?.shortText || inner.batting?.outDetails?.shortText),
+          runs: num(stats.runs), balls: num(stats.ballsFaced),
+          fours: num(stats.fours), sixes: num(stats.sixes),
+          strikeRate: stats.strikeRate?.displayValue || '',
+          position: num(stats.battingPosition) ?? inner.order ?? 99,
+          active: Boolean(inner.statistics?.batting?.active || inner.batting?.active),
+        });
+      }
+      batting.sort((a, b) => a.position - b.position);
+
+      const bowling = [];
+      for (const player of bowlingRoster?.roster || []) {
+        const inner = (player.linescores || []).find((l) => l.period === period)?.linescores?.[0];
+        if (!inner) continue;
+        const stats = statMap(inner.statistics?.categories);
+        if (num(stats.bowled) !== 1) continue;
+        bowling.push({
+          name: player.athlete?.displayName || '',
+          overs: stats.overs?.displayValue ?? String(num(stats.overs) ?? ''),
+          maidens: num(stats.maidens), runs: num(stats.conceded),
+          wickets: num(stats.wickets),
+          economy: stats.economyRate?.displayValue || '',
+          position: num(stats.bowlingPosition) ?? inner.order ?? 99,
+        });
+      }
+      bowling.sort((a, b) => a.position - b.position);
+
+      innings.push({
+        period,
+        battingTeam,
+        total: line.score || line.value || (line.runs != null ? `${line.runs}/${line.wickets}` : ''),
+        overs: line.overs != null ? String(line.overs) : (teamStats.overs?.displayValue || ''),
+        runRate: teamStats.runRate?.displayValue || '',
+        extras: {
+          total: teamStats.extras?.displayValue || '',
+          byes: teamStats.byes?.displayValue || '',
+          legByes: teamStats.legbyes?.displayValue || '',
+          noBalls: teamStats.noballs?.displayValue || '',
+          wides: teamStats.wides?.displayValue || '',
+        },
+        batting,
+        bowlingTeam: bowlingRoster?.team?.displayName || '',
+        bowling,
+        fallOfWickets: (line.fow || []).map((f) => ({
+          score: `${f.runs}-${f.wicketNumber ?? f.wickets}`, over: f.wicketOver ?? f.over,
+          batter: f.athlete?.displayName || '',
+        })),
+      });
+    }
+  }
+  innings.sort((a, b) => a.period - b.period);
+  const toss = (payload?.notes || []).find((n) => n.type === 'toss')?.text?.replace(' ,', ',') || '';
+  return {
+    matchId: match.id, name: match.name, series: match.series, state: match.state,
+    status: payload?.header?.competitions?.[0]?.status?.summary || match.status,
+    venue: payload?.gameInfo?.venue?.fullName || match.venue || '',
+    toss, innings,
+  };
 }

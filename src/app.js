@@ -641,6 +641,17 @@ export function createApp(options = {}) {
     }
   });
 
+  app.get('/api/live-matches/:id/scorecard', async (req, res) => {
+    try {
+      const { matches } = await liveMatches.getMatches();
+      const match = matches.find((m) => m.id === req.params.id);
+      if (!match) return res.status(404).json({ error: 'match not found in live feed' });
+      return res.json({ scorecard: await liveMatches.getScorecard(match) });
+    } catch {
+      return res.status(502).json({ error: 'scorecard unavailable right now' });
+    }
+  });
+
   app.post('/api/live-matches/:id/predictions', requireAuth, async (req, res) => {
     const teamName = cleanText(req.body?.team, 80);
     if (!teamName) return res.status(400).json({ error: 'team is required' });

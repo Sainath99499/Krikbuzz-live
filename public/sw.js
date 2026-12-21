@@ -1,7 +1,7 @@
 /* Krikbuzz Live service worker.
    App shell + API: network-first (fresh deploys show immediately),
    falling back to the last good cached copy when offline. */
-const CACHE = 'krikbuzz-v5';
+const CACHE = 'krikbuzz-v6';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

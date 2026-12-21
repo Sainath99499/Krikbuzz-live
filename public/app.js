@@ -94,6 +94,7 @@ function renderList() {
       renderList();
       loadChat();
       loadPredictions();
+      loadScorecard();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
@@ -157,6 +158,42 @@ $('chat-form').addEventListener('submit', async (event) => {
   }
 });
 
+
+
+/* ---------- live scorecard ---------- */
+async function loadScorecard() {
+  const match = selected();
+  if (!match) return;
+  try {
+    const { scorecard } = await api(`/api/live-matches/${match.id}/scorecard`);
+    $('scorecard-context').textContent = [scorecard.status, scorecard.toss, scorecard.venue]
+      .filter(Boolean).join(' · ');
+    if (!scorecard.innings.length) {
+      $('scorecard-body').innerHTML = '<p class="empty">Scorecard not available yet for this match.</p>';
+      return;
+    }
+    $('scorecard-body').innerHTML = scorecard.innings.map((inn) => `
+      <div class="innings-head"><h3>${esc(inn.battingTeam)} innings</h3>
+        <strong>${esc(inn.total)}${inn.overs ? ` (${esc(inn.overs)} ov)` : ''}</strong></div>
+      <table class="scorecard-table" aria-label="${esc(inn.battingTeam)} batting">
+        <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead>
+        <tbody>${inn.batting.map((b) => `<tr>
+          <td>${esc(b.name)}${b.active ? ' *' : ''}<span class="dismissal">${esc(b.dismissal)}</span></td>
+          <td><strong>${b.runs ?? ''}</strong></td><td>${b.balls ?? ''}</td>
+          <td>${b.fours ?? ''}</td><td>${b.sixes ?? ''}</td><td>${esc(b.strikeRate)}</td></tr>`).join('')}
+        </tbody></table>
+      <p class="muted">Extras ${esc(inn.extras.total)} (b ${esc(inn.extras.byes)}, lb ${esc(inn.extras.legByes)}, nb ${esc(inn.extras.noBalls)}, w ${esc(inn.extras.wides)})</p>
+      ${inn.fallOfWickets.length ? `<p class="fow">Fall of wickets: ${inn.fallOfWickets.map((f) => `${esc(f.score)} (${esc(f.batter)}, ${f.over} ov)`).join(' · ')}</p>` : ''}
+      <table class="scorecard-table" aria-label="${esc(inn.bowlingTeam)} bowling">
+        <thead><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr></thead>
+        <tbody>${inn.bowling.map((b) => `<tr>
+          <td>${esc(b.name)}</td><td>${esc(b.overs)}</td><td>${b.maidens ?? ''}</td>
+          <td>${b.runs ?? ''}</td><td><strong>${b.wickets ?? ''}</strong></td><td>${esc(b.economy)}</td></tr>`).join('')}
+        </tbody></table>`).join('');
+  } catch {
+    $('scorecard-context').textContent = 'Scorecard unavailable right now — it refreshes automatically.';
+  }
+}
 
 /* ---------- predictions ---------- */
 async function loadPredictions() {
@@ -222,6 +259,7 @@ for (const tab of document.querySelectorAll('[role="tab"]')) {
     }
     if (tab.id === 'tab-chat') loadChat();
     if (tab.id === 'tab-predict') loadPredictions();
+    if (tab.id === 'tab-scorecard') loadScorecard();
   });
 }
 
@@ -282,7 +320,8 @@ window.addEventListener('online', () => { $('offline-banner').hidden = true; loa
   await loadMatches();
   loadChat();
   loadPredictions();
-  setInterval(loadMatches, 60000);
+  loadScorecard();
+  setInterval(async () => { await loadMatches(); loadScorecard(); }, 60000);
   setInterval(loadChat, 30000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 })();
