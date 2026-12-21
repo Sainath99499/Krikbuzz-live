@@ -52,6 +52,15 @@
           <span id="updated-label" class="muted"></span>
         </div>
         <div id="match-teams" class="match-teams"></div>
+        <div id="win-prob" class="win-prob" hidden>
+          <div class="win-prob-labels"><span id="win-prob-a"></span><span>Win predictor</span><span id="win-prob-b"></span></div>
+          <div class="win-prob-bar"><div id="win-prob-fill"></div></div>
+        </div>
+        <div class="score-actions">
+          <button id="refresh-btn" class="btn btn-small" type="button">↻ Refresh now</button>
+          <button id="fav-btn" class="btn btn-small" type="button" aria-pressed="false">☆ Favourite</button>
+          <span id="countdown" class="muted"></span>
+        </div>
         <p id="status-line" class="result-line"></p>
         <p id="venue-line" class="muted"></p>
         <p class="sr-only" aria-live="polite" id="score-live-region"></p>
@@ -69,7 +78,16 @@
 
     <section id="panel-matches" class="card panel active" role="tabpanel" aria-labelledby="tab-matches">
       <h2>Live &amp; recent matches</h2>
-      <p id="matches-empty" class="empty" hidden>No matches in the live feed right now. Check back soon.</p>
+      <div class="chips" role="group" aria-label="Filter matches">
+        <button class="chip filter-chip" type="button" data-filter="all" aria-pressed="true">All</button>
+        <button class="chip filter-chip" type="button" data-filter="live" aria-pressed="false">● Live</button>
+        <button class="chip filter-chip" type="button" data-filter="upcoming" aria-pressed="false">Upcoming</button>
+        <button class="chip filter-chip" type="button" data-filter="completed" aria-pressed="false">Results</button>
+        <button class="chip filter-chip" type="button" data-filter="favourites" aria-pressed="false">☆ Favourites</button>
+      </div>
+      <label class="sr-only" for="match-search">Search matches</label>
+      <input id="match-search" type="search" placeholder="Search team or series…" autocomplete="off">
+      <p id="matches-empty" class="empty" hidden>No matches match your filter.</p>
       <div id="match-list" class="match-list" aria-label="Cricket matches"></div>
     </section>
 

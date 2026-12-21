@@ -8,6 +8,11 @@ const state = {
   user: null,
   authMode: 'login',
   fetchedAt: null,
+  filter: 'all',
+  search: '',
+  favourites: new Set(JSON.parse(localStorage.getItem('krikbuzz:favourites') || '[]')),
+  lastScoreText: '',
+  nextRefreshAt: Date.now() + 60000,
 };
 
 function esc(text) {
@@ -64,6 +69,17 @@ function renderScore() {
     ? new Date(match.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '']
     .filter(Boolean).join(' · ');
   $('score-live-region').textContent = `${match.name}. ${match.teams.map((t) => `${t.name} ${t.score}`).join(', ')}. ${match.status}`;
+  const scoreText = match.teams.map((x) => x.score).join('|');
+  if (state.lastScoreText && scoreText !== state.lastScoreText) {
+    $('match-teams').classList.remove('score-flash');
+    void $('match-teams').offsetWidth;
+    $('match-teams').classList.add('score-flash');
+  }
+  state.lastScoreText = scoreText;
+  renderWinProb(match);
+  const fav = state.favourites.has(match.id);
+  $('fav-btn').textContent = fav ? '★ Favourite' : '☆ Favourite';
+  $('fav-btn').setAttribute('aria-pressed', String(fav));
   $('chat-context').textContent = `Chatting about ${match.name} (${match.series}).`;
   $('predict-context').textContent = match.state === 'completed'
     ? `${match.name} is completed — predictions are locked.`
@@ -77,12 +93,22 @@ function renderScore() {
   $('connection-text').textContent = match.state === 'live' ? 'Live' : 'Updated';
 }
 
+function visibleMatches() {
+  return state.matches.filter((match) => {
+    if (state.filter === 'favourites' && !state.favourites.has(match.id)) return false;
+    if (['live', 'upcoming', 'completed'].includes(state.filter) && match.state !== state.filter) return false;
+    if (state.search && !`${match.name} ${match.series}`.toLowerCase().includes(state.search)) return false;
+    return true;
+  }).sort((x, y) => Number(state.favourites.has(y.id)) - Number(state.favourites.has(x.id)));
+}
+
 function renderList() {
-  $('matches-empty').hidden = state.matches.length > 0;
-  $('match-list').innerHTML = state.matches.map((match) => `
+  const visible = visibleMatches();
+  $('matches-empty').hidden = visible.length > 0;
+  $('match-list').innerHTML = visible.map((match) => `
     <button type="button" class="match-card" data-match-id="${esc(match.id)}"
       aria-current="${match.id === state.selectedId}">
-      <div class="series">${esc(match.series)} · <span class="state-${match.state}">${stateLabel(match)}</span></div>
+      <div class="series">${state.favourites.has(match.id) ? '★ ' : ''}${esc(match.series)} · <span class="state-${match.state}">${stateLabel(match)}</span></div>
       <div class="teams">${esc(match.name)}</div>
       <div class="scores">${match.teams.map((t) => `${esc(t.abbreviation || t.name)} ${esc(t.score || '')}`).join(' &nbsp;·&nbsp; ')}</div>
       <div class="status">${esc(match.status)}</div>
@@ -120,6 +146,31 @@ async function loadMatches() {
   }
   renderScore();
   renderList();
+}
+
+
+/* ---------- interactive: win predictor ---------- */
+function parseScore(score) {
+  const m = String(score || '').match(/(\d+)(?:\/(\d+))?\s*(?:\(([\d.]+)\/(\d+) ov)?/);
+  if (!m) return null;
+  return { runs: Number(m[1]), wickets: m[2] ? Number(m[2]) : 10,
+    overs: m[3] ? Number(m[3]) : null, maxOvers: m[4] ? Number(m[4]) : null };
+}
+
+function renderWinProb(match) {
+  const box = $('win-prob');
+  const [a, b] = match.teams;
+  if (!a || !b || match.state !== 'live') { box.hidden = true; return; }
+  const sa = parseScore(a.score.split('&').pop());
+  const sb = parseScore(b.score.split('&').pop());
+  if (!sa || !sb || (!sa.runs && !sb.runs)) { box.hidden = true; return; }
+  // Simple transparent model: run share adjusted for wickets lost.
+  const strength = (s) => s.runs * (1 - s.wickets * 0.04) + (s.overs ? s.runs / Math.max(s.overs, 1) * 5 : 0);
+  const pa = Math.round(100 * strength(sa) / Math.max(strength(sa) + strength(sb), 1));
+  box.hidden = false;
+  $('win-prob-a').textContent = `${a.abbreviation || a.name} ${pa}%`;
+  $('win-prob-b').textContent = `${100 - pa}% ${b.abbreviation || b.name}`;
+  $('win-prob-fill').style.width = `${pa}%`;
 }
 
 /* ---------- chat ---------- */
@@ -238,7 +289,13 @@ async function loadPredictions() {
   try {
     const data = await api(`/api/live-matches/${match.id}/predictions`);
     $('predict-empty').hidden = data.predictions.length > 0;
-    $('predict-list').innerHTML = data.predictions.map((x) => `
+    const counts = {};
+    for (const x of data.predictions) counts[x.team] = (counts[x.team] || 0) + 1;
+    const total = data.predictions.length || 1;
+    $('predict-list').innerHTML = Object.entries(counts).map(([team, count]) => `
+      <li><strong>${esc(team)}</strong> — ${count} pick${count === 1 ? '' : 's'} (${Math.round(100 * count / total)}%)
+      <div class="poll-bar"><div class="poll-fill" style="width:${100 * count / total}%"></div></div></li>`).join('')
+      + data.predictions.map((x) => `
       <li>${esc(x.userName)} picked <strong>${esc(x.team)}</strong>
       ${x.status === 'scored' ? `· ${x.points} pts` : '· pending'}</li>`).join('');
     for (const btn of document.querySelectorAll('[data-predict-team]')) {
@@ -345,6 +402,38 @@ $('auth-form').addEventListener('submit', async (event) => {
 
 /* ---------- boot ---------- */
 $('retry-btn').addEventListener('click', loadMatches);
+$('refresh-btn').addEventListener('click', async () => {
+  $('countdown').textContent = 'Refreshing…';
+  await loadMatches();
+  loadScorecard();
+  state.nextRefreshAt = Date.now() + 60000;
+});
+$('fav-btn').addEventListener('click', () => {
+  const match = selected();
+  if (!match) return;
+  if (state.favourites.has(match.id)) state.favourites.delete(match.id);
+  else state.favourites.add(match.id);
+  localStorage.setItem('krikbuzz:favourites', JSON.stringify([...state.favourites]));
+  renderScore();
+  renderList();
+});
+for (const chip of document.querySelectorAll('.filter-chip')) {
+  chip.addEventListener('click', () => {
+    state.filter = chip.dataset.filter;
+    for (const other of document.querySelectorAll('.filter-chip')) {
+      other.setAttribute('aria-pressed', String(other === chip));
+    }
+    renderList();
+  });
+}
+$('match-search').addEventListener('input', (event) => {
+  state.search = event.target.value.trim().toLowerCase();
+  renderList();
+});
+setInterval(() => {
+  const seconds = Math.max(0, Math.round((state.nextRefreshAt - Date.now()) / 1000));
+  $('countdown').textContent = `Auto-refresh in ${seconds}s`;
+}, 1000);
 window.addEventListener('offline', () => { $('offline-banner').hidden = false; });
 window.addEventListener('online', () => { $('offline-banner').hidden = true; loadMatches(); });
 
@@ -357,7 +446,7 @@ window.addEventListener('online', () => { $('offline-banner').hidden = true; loa
   loadChat();
   loadPredictions();
   loadScorecard();
-  setInterval(async () => { await loadMatches(); loadScorecard(); }, 60000);
+  setInterval(async () => { await loadMatches(); loadScorecard(); state.nextRefreshAt = Date.now() + 60000; }, 60000);
   setInterval(loadChat, 30000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 })();
