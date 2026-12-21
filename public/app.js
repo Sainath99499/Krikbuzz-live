@@ -166,6 +166,7 @@ async function loadScorecard() {
   if (!match) return;
   try {
     const { scorecard } = await api(`/api/live-matches/${match.id}/scorecard`);
+    renderCommentary(scorecard);
     $('scorecard-context').textContent = [scorecard.status, scorecard.toss, scorecard.venue]
       .filter(Boolean).join(' · ');
     if (!scorecard.innings.length) {
@@ -193,6 +194,41 @@ async function loadScorecard() {
   } catch {
     $('scorecard-context').textContent = 'Scorecard unavailable right now — it refreshes automatically.';
   }
+}
+
+
+/* ---------- grounded live commentary (from scorecard diffs/state) ---------- */
+function commentaryLines(scorecard) {
+  const lines = [];
+  if (scorecard.toss) lines.push(`Toss: ${scorecard.toss}.`);
+  for (const inn of scorecard.innings) {
+    lines.push(`${inn.battingTeam} innings: ${inn.total}${inn.overs ? ` in ${inn.overs} overs` : ''}.`);
+    const top = [...inn.batting].sort((a, b) => (b.runs || 0) - (a.runs || 0))[0];
+    if (top && top.runs >= 50) {
+      lines.push(`${top.name} leads the scoring with ${top.runs} off ${top.balls} balls (${top.fours} fours, ${top.sixes} sixes).`);
+    }
+    const active = inn.batting.filter((b) => b.active);
+    for (const batter of active) {
+      lines.push(`${batter.name} is at the crease on ${batter.runs} (${batter.balls}).`);
+    }
+    const lastWicket = inn.fallOfWickets[inn.fallOfWickets.length - 1];
+    if (lastWicket) {
+      lines.push(`Last wicket: ${lastWicket.batter} fell at ${lastWicket.score} in over ${lastWicket.over}.`);
+    }
+    const topBowler = [...inn.bowling].sort((a, b) => (b.wickets || 0) - (a.wickets || 0))[0];
+    if (topBowler && topBowler.wickets > 0) {
+      lines.push(`${topBowler.name} has ${topBowler.wickets} wicket${topBowler.wickets === 1 ? '' : 's'} for ${topBowler.runs} in ${topBowler.overs} overs.`);
+    }
+  }
+  if (scorecard.status) lines.push(scorecard.status);
+  return lines.reverse();
+}
+
+function renderCommentary(scorecard) {
+  const lines = commentaryLines(scorecard);
+  $('commentary-feed').innerHTML = lines.length
+    ? lines.map((line) => `<li><p>${esc(line)}</p></li>`).join('')
+    : '<li><p>Commentary will appear once the match is under way.</p></li>';
 }
 
 /* ---------- predictions ---------- */
@@ -259,7 +295,7 @@ for (const tab of document.querySelectorAll('[role="tab"]')) {
     }
     if (tab.id === 'tab-chat') loadChat();
     if (tab.id === 'tab-predict') loadPredictions();
-    if (tab.id === 'tab-scorecard') loadScorecard();
+    if (tab.id === 'tab-scorecard' || tab.id === 'tab-commentary') loadScorecard();
   });
 }
 

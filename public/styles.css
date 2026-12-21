@@ -220,7 +220,7 @@ dialog input {
 .state-upcoming { color: #2563eb; font-weight: 600; }
 .state-completed { opacity: .7; font-weight: 600; }
 
-.tabs { grid-template-columns: repeat(5, 1fr); }
+.tabs { grid-template-columns: repeat(6, 1fr); }
 @media (min-width: 900px) {
   .tabs { display: grid; grid-column: 1 / -1; }
   .panel { display: none; grid-column: 1 / -1; }

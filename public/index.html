@@ -61,6 +61,7 @@
     <nav class="tabs" role="tablist" aria-label="Match centre sections">
       <button role="tab" id="tab-matches" aria-controls="panel-matches" aria-selected="true" type="button">Matches</button>
       <button role="tab" id="tab-scorecard" aria-controls="panel-scorecard" aria-selected="false" type="button">Scorecard</button>
+      <button role="tab" id="tab-commentary" aria-controls="panel-commentary" aria-selected="false" type="button">Commentary</button>
       <button role="tab" id="tab-predict" aria-controls="panel-predict" aria-selected="false" type="button">Predict</button>
       <button role="tab" id="tab-chat" aria-controls="panel-chat" aria-selected="false" type="button">Fan chat</button>
       <button role="tab" id="tab-ask" aria-controls="panel-ask" aria-selected="false" type="button">Ask the match</button>
@@ -76,6 +77,12 @@
       <h2>Live scorecard</h2>
       <p class="muted" id="scorecard-context">Loading scorecard…</p>
       <div id="scorecard-body"></div>
+    </section>
+
+    <section id="panel-commentary" class="card panel" role="tabpanel" aria-labelledby="tab-commentary">
+      <h2>Live commentary</h2>
+      <p class="muted">Generated from the live scorecard data — every line is grounded in the current score, wickets and milestones. Refreshes automatically.</p>
+      <ol id="commentary-feed" class="feed" aria-label="Live commentary"></ol>
     </section>
 
     <section id="panel-predict" class="card panel" role="tabpanel" aria-labelledby="tab-predict">
