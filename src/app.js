@@ -15,6 +15,7 @@ import {
   normalizeBucket, pointsForPrediction,
 } from './util.js';
 import { fallbackCommentary, enhanceCommentary, moderateChat, askMatch, llmConfig } from './ai.js';
+import { createLiveMatches, askLiveMatch } from './liveMatches.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -41,6 +42,7 @@ export function createApp(options = {}) {
   let redisSubscriber = null;
   let simulatorTimer = null;
   let heartbeatTimer = null;
+  const liveMatches = createLiveMatches(options.liveMatches || {});
 
   /* ---------- persistence helpers ---------- */
 
@@ -598,12 +600,53 @@ export function createApp(options = {}) {
     });
   });
 
-  app.get('/api/matches/:id/chat', requireMatch, (req, res) => {
+  function requireChatMatch(req, res, next) {
+    if (/^espn-\d+$/.test(req.params.id)) { req.matchState = { cycle: 1 }; return next(); }
+    return requireMatch(req, res, next);
+  }
+
+  app.get('/api/live-matches', async (req, res) => {
+    try {
+      const data = await liveMatches.getMatches();
+      return res.json({ matches: data.matches, fetchedAt: new Date(data.fetchedAt).toISOString(), source: data.source, stale: Boolean(data.stale) });
+    } catch {
+      return res.status(502).json({ error: 'live match feed unavailable right now' });
+    }
+  });
+
+  app.get('/api/live-matches/:id', async (req, res) => {
+    try {
+      const { matches } = await liveMatches.getMatches();
+      const match = matches.find((m) => m.id === req.params.id);
+      if (!match) return res.status(404).json({ error: 'match not found in live feed' });
+      return res.json({ match });
+    } catch {
+      return res.status(502).json({ error: 'live match feed unavailable right now' });
+    }
+  });
+
+  app.post('/api/live-matches/:id/ask', async (req, res) => {
+    const question = cleanText(req.body?.question, 500);
+    if (!question) return res.status(400).json({ error: 'question is required' });
+    const user = authenticate(req);
+    const retryAfter = rateLimited(askRate, user ? user.id : req.ip, 30, 60 * 1000);
+    if (retryAfter) return res.status(429).json({ error: 'too many questions, try again shortly' });
+    try {
+      const { matches } = await liveMatches.getMatches();
+      const match = matches.find((m) => m.id === req.params.id);
+      if (!match) return res.status(404).json({ error: 'match not found in live feed' });
+      return res.json({ answer: askLiveMatch(question, match) });
+    } catch {
+      return res.status(502).json({ error: 'live match feed unavailable right now' });
+    }
+  });
+
+  app.get('/api/matches/:id/chat', requireChatMatch, (req, res) => {
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit ?? '50', 10) || 50, 1), 200);
     res.json({ matchId: req.params.id, messages: getRecentChat(req.params.id, limit) });
   });
 
-  app.post('/api/matches/:id/chat', requireAuth, requireMatch, async (req, res) => {
+  app.post('/api/matches/:id/chat', requireAuth, requireChatMatch, async (req, res) => {
     const text = cleanText(req.body?.text, 500);
     if (!text) return res.status(400).json({ error: 'text is required' });
     const retryAfter = rateLimited(chatRate, `${req.user.id}:${req.params.id}`, 5, 10 * 1000);

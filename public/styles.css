@@ -201,3 +201,21 @@ dialog input {
 @media (prefers-reduced-motion: reduce) {
   .skeleton-line { animation: none; }
 }
+
+/* Real live matches */
+.match-teams { display: grid; gap: 10px; margin: 12px 0; }
+.match-team { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
+.match-team .team-name { font-size: 1.15rem; font-weight: 650; }
+.match-team .team-score { font-size: 1.35rem; font-weight: 750; font-variant-numeric: tabular-nums; text-align: right; }
+.match-team.winner .team-name::after { content: " ✓"; color: var(--accent, #16a34a); }
+.match-list { display: grid; gap: 10px; }
+.match-card { text-align: left; width: 100%; padding: 12px 14px; border-radius: 12px; cursor: pointer;
+  background: var(--surface, transparent); color: inherit; border: 1px solid var(--border, #d4d4d8); }
+.match-card[aria-current="true"] { border-color: var(--accent, #16a34a); outline: 2px solid var(--accent, #16a34a); }
+.match-card .series { font-size: .8rem; opacity: .75; text-transform: uppercase; letter-spacing: .04em; }
+.match-card .teams { font-weight: 650; margin: 4px 0; }
+.match-card .scores { font-variant-numeric: tabular-nums; }
+.match-card .status { font-size: .9rem; opacity: .85; margin-top: 4px; }
+.state-live { color: #dc2626; font-weight: 700; }
+.state-upcoming { color: #2563eb; font-weight: 600; }
+.state-completed { opacity: .7; font-weight: 600; }

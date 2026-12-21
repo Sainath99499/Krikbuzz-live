@@ -1,22 +1,23 @@
 # Krikbuzz Live 🏏
 
-A real-time cricket match centre: a live scoreboard, sequenced ball-by-ball feed,
-over predictions with a live leaderboard, moderated fan chat, and grounded AI
-commentary + "Ask the match" — built around one idea: **every ball gets a
-sequence number, is stored before it is broadcast, and can be replayed to any
-fan who reconnects.**
+A live cricket match centre showing **real currently-live matches** (via
+ESPN's public scorepanel API, polled and cached server-side for ~45s), with
+per-match moderated fan chat and grounded "Ask the match" answers that only
+use the live score data held for the selected match.
 
-The demo match (`id: demo`, India vs Australia, T20) is always live: a ball
-simulator bowls at least one ball every 2.5 seconds, plays both innings, shows
-an innings summary, then loops into a fresh match — sequence numbers keep
-increasing across loops, so reconnect replay never breaks.
+> Note: the original assignment brief mandated an always-live simulated demo
+> match. That engine (sequenced balls, store-then-broadcast, reconnect replay,
+> predictions, AI commentary) is still in the codebase and covered by tests,
+> but the product UI now shows real matches only and the simulator is disabled
+> in production (`SIMULATOR_ENABLED=false` in `render.yaml`). Set it to `true`
+> to bring the demo match centre back.
 
 ## Quick start
 
 ```bash
 npm install
 npm start          # http://localhost:3000
-npm test           # 19 contract + unit tests
+npm test           # 21 contract + unit tests
 ```
 
 Requires Node 24 (uses the built-in `node:sqlite`, so there is no native

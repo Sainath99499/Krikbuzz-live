@@ -15,8 +15,9 @@ services:
         value: admin@krikbuzz.live
       - key: ADMIN_PASSWORD
         generateValue: true
-      - key: BALL_INTERVAL_MS
-        value: "2500"
+      # Real live matches are the product now; the demo simulator stays off.
+      - key: SIMULATOR_ENABLED
+        value: "false"
       # Optional: uncomment to enable LLM-rephrased commentary / Ask.
       # - key: GROQ_API_KEY
       #   sync: false

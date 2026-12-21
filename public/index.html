@@ -3,34 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Krikbuzz Live — India vs Australia</title>
-  <meta name="description" content="A real-time cricket match centre: ball-by-ball feed, predictions, fan chat and Ask the match.">
+  <title>Krikbuzz Live — Real Live Cricket Matches</title>
+  <meta name="description" content="Real live cricket matches: scores, fan chat and Ask the match.">
   <meta name="theme-color" content="#06281d">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to match centre</a>
+  <a class="skip-link" href="#main">Skip to live matches</a>
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">🏏</span>
       <div>
         <strong>Krikbuzz Live</strong>
-        <span>India vs Australia · T20</span>
+        <span>Real live cricket matches</span>
       </div>
     </div>
     <div class="topbar-actions">
       <span id="connection" class="connection" role="status">
-        <span class="dot" aria-hidden="true"></span><span id="connection-text">Connecting…</span>
+        <span class="dot" aria-hidden="true"></span><span id="connection-text">Loading…</span>
       </span>
-      <button id="notify-btn" class="btn btn-ghost" type="button" aria-pressed="false">Wicket alerts</button>
       <button id="auth-btn" class="btn btn-primary" type="button">Log in</button>
     </div>
   </header>
 
   <div id="offline-banner" class="banner banner-warn" hidden>
-    You are offline. Showing the last saved scorecard — live updates will resume and catch up automatically.
+    You are offline. Showing the last saved matches — updates will resume automatically.
   </div>
   <div id="error-banner" class="banner banner-error" hidden>
     <span id="error-text">Something went wrong.</span>
@@ -40,8 +39,8 @@
 
   <main id="main" class="layout">
     <section class="scorecard card" aria-labelledby="score-heading">
-      <h1 id="score-heading" class="sr-only">Live score</h1>
-      <div id="score-loading" class="skeleton" aria-label="Loading live score">
+      <h1 id="score-heading" class="sr-only">Selected match</h1>
+      <div id="score-loading" class="skeleton" aria-label="Loading live matches">
         <div class="skeleton-line wide"></div>
         <div class="skeleton-line"></div>
         <div class="skeleton-line narrow"></div>
@@ -49,80 +48,31 @@
       <div id="score-content" hidden>
         <div class="score-head">
           <span id="live-badge" class="live-badge">● LIVE</span>
-          <span id="innings-label"></span>
-          <span id="cycle-label" class="muted"></span>
+          <span id="series-label"></span>
+          <span id="updated-label" class="muted"></span>
         </div>
-        <div class="score-main">
-          <div>
-            <div id="batting-team" class="team-name"></div>
-            <div class="score-line"><span id="score"></span><span id="overs" class="overs"></span></div>
-            <div id="equation" class="equation"></div>
-          </div>
-          <div class="rate-box">
-            <div><span>CRR</span><strong id="crr">–</strong></div>
-            <div id="rrr-row" hidden><span>REQ</span><strong id="rrr">–</strong></div>
-          </div>
-        </div>
-        <p id="result-line" class="result-line" hidden></p>
-        <div class="players">
-          <div>
-            <h2>Batting</h2>
-            <p id="striker"></p>
-            <p id="non-striker"></p>
-          </div>
-          <div>
-            <h2>Bowling</h2>
-            <p id="bowler"></p>
-            <p class="muted" id="this-over-label">This over</p>
-            <div id="recent-balls" class="ball-chips" aria-label="Balls this over"></div>
-          </div>
-        </div>
-        <div id="summary-box" class="summary-box" hidden>
-          <h2 id="summary-title">Innings summary</h2>
-          <ul id="summary-highlights"></ul>
-        </div>
+        <div id="match-teams" class="match-teams"></div>
+        <p id="status-line" class="result-line"></p>
+        <p id="venue-line" class="muted"></p>
         <p class="sr-only" aria-live="polite" id="score-live-region"></p>
-        <div id="admin-controls" class="admin-controls" hidden>
-          <span>Admin:</span>
-          <button class="btn btn-small" type="button" data-admin="ball">Simulate ball</button>
-          <button class="btn btn-small" type="button" data-admin="pause">Pause</button>
-          <button class="btn btn-small" type="button" data-admin="resume">Resume</button>
-          <button class="btn btn-small" type="button" data-admin="reset">New match</button>
-        </div>
       </div>
     </section>
 
     <nav class="tabs" role="tablist" aria-label="Match centre sections">
-      <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true" type="button">Live feed</button>
-      <button role="tab" id="tab-predict" aria-controls="panel-predict" aria-selected="false" type="button">Predict</button>
+      <button role="tab" id="tab-matches" aria-controls="panel-matches" aria-selected="true" type="button">Matches</button>
       <button role="tab" id="tab-chat" aria-controls="panel-chat" aria-selected="false" type="button">Fan chat</button>
       <button role="tab" id="tab-ask" aria-controls="panel-ask" aria-selected="false" type="button">Ask the match</button>
     </nav>
 
-    <section id="panel-live" class="card panel" role="tabpanel" aria-labelledby="tab-live">
-      <h2>Ball by ball</h2>
-      <p id="feed-empty" class="empty">Waiting for the first ball…</p>
-      <ol id="feed" class="feed" aria-label="Ball by ball commentary"></ol>
+    <section id="panel-matches" class="card panel" role="tabpanel" aria-labelledby="tab-matches">
+      <h2>Live &amp; recent matches</h2>
+      <p id="matches-empty" class="empty" hidden>No matches in the live feed right now. Check back soon.</p>
+      <div id="match-list" class="match-list" aria-label="Cricket matches"></div>
     </section>
 
-    <section id="panel-predict" class="card panel" role="tabpanel" aria-labelledby="tab-predict">
-      <h2>Predict the next over</h2>
-      <p id="prediction-status" class="muted">Loading prediction window…</p>
-      <div class="buckets" role="group" aria-label="Runs bucket">
-        <button class="bucket" type="button" data-bucket="0-5">0–5 runs</button>
-        <button class="bucket" type="button" data-bucket="6-10">6–10 runs</button>
-        <button class="bucket" type="button" data-bucket="11+">11+ runs</button>
-      </div>
-      <p class="hint">Exact bucket: <strong>10 pts</strong> · adjacent bucket: <strong>3 pts</strong>. One prediction per over, locked when the over starts.</p>
-      <p id="prediction-message" role="status"></p>
-      <div id="my-predictions"></div>
-      <h3>Leaderboard</h3>
-      <p id="leaderboard-empty" class="empty">No predictions scored yet. Be the first on the board.</p>
-      <ol id="leaderboard" class="leaderboard"></ol>
-    </section>
-
-    <section id="panel-chat" class="card panel" role="tabpanel" aria-labelledby="tab-chat">
+    <section id="panel-chat" class="card panel" role="tabpanel" aria-labelledby="tab-chat" hidden>
       <h2>Fan chat</h2>
+      <p class="muted" id="chat-context"></p>
       <p id="chat-empty" class="empty">No messages yet. Start the conversation.</p>
       <div id="chat-list" class="chat-list" aria-label="Fan chat messages" tabindex="0"></div>
       <form id="chat-form" class="inline-form">
@@ -134,21 +84,20 @@
       <p id="chat-message" role="status"></p>
     </section>
 
-    <section id="panel-ask" class="card panel" role="tabpanel" aria-labelledby="tab-ask">
+    <section id="panel-ask" class="card panel" role="tabpanel" aria-labelledby="tab-ask" hidden>
       <h2>Ask the match</h2>
-      <p class="muted">Answers come only from the stored ball-by-ball data — if the data can't answer, it will say so.</p>
+      <p class="muted">Answers come only from the live score data for the selected match — if the data can't answer, it will say so.</p>
       <div class="chips">
-        <button class="chip" type="button" data-question="Who is the top scorer?">Top scorer?</button>
         <button class="chip" type="button" data-question="What is the score?">Score?</button>
-        <button class="chip" type="button" data-question="Who has taken the most wickets?">Most wickets?</button>
-        <button class="chip" type="button" data-question="How many boundaries have there been?">Boundaries?</button>
-        <button class="chip" type="button" data-question="Who leads the prediction leaderboard?">Prediction leader?</button>
+        <button class="chip" type="button" data-question="Who is winning?">Who's winning?</button>
+        <button class="chip" type="button" data-question="Where is this match being played?">Venue?</button>
+        <button class="chip" type="button" data-question="Which series is this?">Series?</button>
+        <button class="chip" type="button" data-question="When did this match start?">Start time?</button>
       </div>
       <form id="ask-form" class="inline-form">
         <label class="sr-only" for="ask-input">Ask a question about the match</label>
         <input id="ask-input" name="question" maxlength="500" autocomplete="off"
-               placeholder="e.g. Who is the top scorer?">
-        <button id="voice-btn" class="btn btn-ghost" type="button" aria-label="Ask by voice">🎙️</button>
+               placeholder="e.g. What is the score?">
         <button class="btn btn-primary" type="submit">Ask</button>
       </form>
       <div id="ask-answer" class="ask-answer" role="status" aria-live="polite" hidden></div>
@@ -156,7 +105,7 @@
   </main>
 
   <footer class="footer">
-    Demo match loops forever with a ball at least every 3 seconds. Reconnects replay every missed ball in order.
+    Real match data via ESPN's public scorepanel, refreshed about every minute.
   </footer>
 
   <dialog id="auth-dialog" aria-labelledby="auth-title">
@@ -178,7 +127,6 @@
         <button class="btn btn-ghost" type="button" id="auth-cancel">Cancel</button>
         <button class="btn btn-primary" type="submit" id="auth-submit">Log in</button>
       </div>
-      <p class="hint">Admin account is seeded from the ADMIN_EMAIL / ADMIN_PASSWORD environment variables.</p>
     </form>
   </dialog>
 
