@@ -60,17 +60,29 @@
 
     <nav class="tabs" role="tablist" aria-label="Match centre sections">
       <button role="tab" id="tab-matches" aria-controls="panel-matches" aria-selected="true" type="button">Matches</button>
+      <button role="tab" id="tab-predict" aria-controls="panel-predict" aria-selected="false" type="button">Predict</button>
       <button role="tab" id="tab-chat" aria-controls="panel-chat" aria-selected="false" type="button">Fan chat</button>
       <button role="tab" id="tab-ask" aria-controls="panel-ask" aria-selected="false" type="button">Ask the match</button>
     </nav>
 
-    <section id="panel-matches" class="card panel" role="tabpanel" aria-labelledby="tab-matches">
+    <section id="panel-matches" class="card panel active" role="tabpanel" aria-labelledby="tab-matches">
       <h2>Live &amp; recent matches</h2>
       <p id="matches-empty" class="empty" hidden>No matches in the live feed right now. Check back soon.</p>
       <div id="match-list" class="match-list" aria-label="Cricket matches"></div>
     </section>
 
-    <section id="panel-chat" class="card panel" role="tabpanel" aria-labelledby="tab-chat" hidden>
+    <section id="panel-predict" class="card panel" role="tabpanel" aria-labelledby="tab-predict">
+      <h2>Predict the winner</h2>
+      <p class="muted" id="predict-context"></p>
+      <div id="predict-teams" class="buckets"></div>
+      <p class="hint">Correct winner: <strong>10 pts</strong>. You can change your pick until the match ends.</p>
+      <p id="predict-message" role="status"></p>
+      <h3>Picks for this match</h3>
+      <p id="predict-empty" class="empty">No predictions yet. Be the first.</p>
+      <ol id="predict-list" class="leaderboard"></ol>
+    </section>
+
+    <section id="panel-chat" class="card panel" role="tabpanel" aria-labelledby="tab-chat">
       <h2>Fan chat</h2>
       <p class="muted" id="chat-context"></p>
       <p id="chat-empty" class="empty">No messages yet. Start the conversation.</p>
@@ -84,7 +96,7 @@
       <p id="chat-message" role="status"></p>
     </section>
 
-    <section id="panel-ask" class="card panel" role="tabpanel" aria-labelledby="tab-ask" hidden>
+    <section id="panel-ask" class="card panel" role="tabpanel" aria-labelledby="tab-ask">
       <h2>Ask the match</h2>
       <p class="muted">Answers come only from the live score data for the selected match — if the data can't answer, it will say so.</p>
       <div class="chips">

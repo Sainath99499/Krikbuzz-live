@@ -641,6 +641,53 @@ export function createApp(options = {}) {
     }
   });
 
+  app.post('/api/live-matches/:id/predictions', requireAuth, async (req, res) => {
+    const teamName = cleanText(req.body?.team, 80);
+    if (!teamName) return res.status(400).json({ error: 'team is required' });
+    try {
+      const { matches } = await liveMatches.getMatches();
+      const match = matches.find((m) => m.id === req.params.id);
+      if (!match) return res.status(404).json({ error: 'match not found in live feed' });
+      if (match.state === 'completed') return res.status(409).json({ error: 'match already completed; predictions are locked' });
+      const team = match.teams.find((x) => x.name === teamName);
+      if (!team) return res.status(400).json({ error: 'team is not playing this match' });
+      const existing = db.prepare('SELECT * FROM live_predictions WHERE match_id = ? AND user_id = ?')
+        .get(match.id, req.user.id);
+      if (existing) {
+        db.prepare('UPDATE live_predictions SET team_name = ?, created_at = ? WHERE id = ?')
+          .run(team.name, new Date().toISOString(), existing.id);
+      } else {
+        db.prepare(`INSERT INTO live_predictions (id, match_id, user_id, user_name, team_name, created_at)
+          VALUES (?, ?, ?, ?, ?, ?)`)
+          .run(crypto.randomUUID(), match.id, req.user.id, req.user.name, team.name, new Date().toISOString());
+      }
+      return res.status(existing ? 200 : 201).json({ prediction: { matchId: match.id, team: team.name, status: 'pending' } });
+    } catch {
+      return res.status(502).json({ error: 'live match feed unavailable right now' });
+    }
+  });
+
+  app.get('/api/live-matches/:id/predictions', async (req, res) => {
+    try {
+      const { matches } = await liveMatches.getMatches();
+      const match = matches.find((m) => m.id === req.params.id);
+      if (!match) return res.status(404).json({ error: 'match not found in live feed' });
+      const winner = match.teams.find((x) => x.winner)?.name || null;
+      const rows = db.prepare('SELECT * FROM live_predictions WHERE match_id = ? ORDER BY created_at')
+        .all(match.id);
+      const predictions = rows.map((r) => ({
+        userName: r.user_name, team: r.team_name,
+        status: match.state === 'completed' ? 'scored' : 'pending',
+        points: match.state === 'completed' ? (winner && r.team_name === winner ? 10 : 0) : null,
+      }));
+      const user = authenticate(req);
+      const mine = user ? predictions.find((x, i) => rows[i].user_id === user.id) || null : null;
+      return res.json({ matchId: match.id, state: match.state, winner, predictions, mine });
+    } catch {
+      return res.status(502).json({ error: 'live match feed unavailable right now' });
+    }
+  });
+
   app.get('/api/matches/:id/chat', requireChatMatch, (req, res) => {
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit ?? '50', 10) || 50, 1), 200);
     res.json({ matchId: req.params.id, messages: getRecentChat(req.params.id, limit) });

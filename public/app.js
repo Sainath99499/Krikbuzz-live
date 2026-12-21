@@ -65,6 +65,15 @@ function renderScore() {
     .filter(Boolean).join(' · ');
   $('score-live-region').textContent = `${match.name}. ${match.teams.map((t) => `${t.name} ${t.score}`).join(', ')}. ${match.status}`;
   $('chat-context').textContent = `Chatting about ${match.name} (${match.series}).`;
+  $('predict-context').textContent = match.state === 'completed'
+    ? `${match.name} is completed — predictions are locked.`
+    : `Who wins ${match.name}?`;
+  $('predict-teams').innerHTML = match.teams.map((team) => `
+    <button type="button" class="bucket" data-predict-team="${esc(team.name)}"
+      ${match.state === 'completed' ? 'disabled' : ''}>${esc(team.name)}</button>`).join('');
+  for (const btn of document.querySelectorAll('[data-predict-team]')) {
+    btn.addEventListener('click', () => predict(btn.dataset.predictTeam));
+  }
   $('connection-text').textContent = match.state === 'live' ? 'Live' : 'Updated';
 }
 
@@ -84,6 +93,7 @@ function renderList() {
       renderScore();
       renderList();
       loadChat();
+      loadPredictions();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
@@ -147,6 +157,38 @@ $('chat-form').addEventListener('submit', async (event) => {
   }
 });
 
+
+/* ---------- predictions ---------- */
+async function loadPredictions() {
+  const match = selected();
+  if (!match) return;
+  try {
+    const data = await api(`/api/live-matches/${match.id}/predictions`);
+    $('predict-empty').hidden = data.predictions.length > 0;
+    $('predict-list').innerHTML = data.predictions.map((x) => `
+      <li>${esc(x.userName)} picked <strong>${esc(x.team)}</strong>
+      ${x.status === 'scored' ? `· ${x.points} pts` : '· pending'}</li>`).join('');
+    for (const btn of document.querySelectorAll('[data-predict-team]')) {
+      btn.classList.toggle('selected', Boolean(data.mine && data.mine.team === btn.dataset.predictTeam));
+    }
+  } catch { /* best-effort */ }
+}
+
+async function predict(team) {
+  const match = selected();
+  if (!match) return;
+  if (!state.token) { openAuth('login'); $('predict-message').textContent = 'Log in to make a prediction.'; return; }
+  try {
+    await api(`/api/live-matches/${match.id}/predictions`, {
+      method: 'POST', body: JSON.stringify({ team }),
+    });
+    $('predict-message').textContent = `Prediction saved: ${team} to win.`;
+    loadPredictions();
+  } catch (err) {
+    $('predict-message').textContent = err.message;
+  }
+}
+
 /* ---------- ask ---------- */
 async function ask(question) {
   const match = selected();
@@ -176,9 +218,10 @@ for (const tab of document.querySelectorAll('[role="tab"]')) {
   tab.addEventListener('click', () => {
     for (const other of document.querySelectorAll('[role="tab"]')) {
       other.setAttribute('aria-selected', String(other === tab));
-      $(other.getAttribute('aria-controls')).hidden = other !== tab;
+      $(other.getAttribute('aria-controls')).classList.toggle('active', other === tab);
     }
     if (tab.id === 'tab-chat') loadChat();
+    if (tab.id === 'tab-predict') loadPredictions();
   });
 }
 
@@ -238,6 +281,7 @@ window.addEventListener('online', () => { $('offline-banner').hidden = true; loa
   renderAuthButton();
   await loadMatches();
   loadChat();
+  loadPredictions();
   setInterval(loadMatches, 60000);
   setInterval(loadChat, 30000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

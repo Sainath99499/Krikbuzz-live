@@ -73,6 +73,16 @@ export function openDb(dbPath) {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_chat_match ON chat_messages(match_id, created_at);
+
+    CREATE TABLE IF NOT EXISTS live_predictions (
+      id TEXT PRIMARY KEY,
+      match_id TEXT NOT NULL,
+      user_id TEXT NOT NULL REFERENCES users(id),
+      user_name TEXT NOT NULL,
+      team_name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE (match_id, user_id)
+    );
   `);
   return db;
 }
