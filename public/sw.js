@@ -2,7 +2,7 @@
    App shell: cache-first (so the PWA opens offline).
    API: network-first, falling back to the last good response (offline scorecard).
    WebSocket traffic is never intercepted; reconnect replay handles catch-up. */
-const CACHE = 'krikbuzz-v1';
+const CACHE = 'krikbuzz-v2';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
