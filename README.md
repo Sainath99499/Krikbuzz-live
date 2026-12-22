@@ -1,9 +1,16 @@
 # Krikbuzz Live 🏏
 
 A live cricket match centre showing **real currently-live matches** (via
-ESPN's public scorepanel API, polled and cached server-side for ~45s), with
-per-match moderated fan chat and grounded "Ask the match" answers that only
-use the live score data held for the selected match.
+ESPN's public scorepanel API, polled and cached server-side for ~45s):
+Matches list with filters/search/favourites, full live **Scorecard**,
+generated **Commentary**, winner **Predict**ions with poll bars, moderated
+**Fan chat**, and grounded **Ask the match** — plus an interactive win
+predictor, score-change flash and auto-refresh countdown. See
+[ARCHITECTURE.md](ARCHITECTURE.md) for the diagram, data model and trade-offs.
+
+**Live:** https://krikbuzz-live-qxhm.onrender.com (works signed-out; sign up
+in the UI to predict/chat. Render free sleeps after ~15 idle minutes — first
+load may take ~1 minute to wake.)
 
 > Note: the original assignment brief mandated an always-live simulated demo
 > match. That engine (sequenced balls, store-then-broadcast, reconnect replay,
@@ -93,7 +100,12 @@ payload includes `nextPrediction: {innings, over}` — the next over fans can pr
 | `GET /api/health` | – | `{ "status": "ok" }` |
 | `POST /api/auth/signup` `{email,password,name}` | – | `201 {token, user}`; role is always `fan` |
 | `POST /api/auth/login` `{email,password}` | – | `{token, user}` |
-| `GET /api/matches` | – | `{matches: [...]}` with live scoreboard state |
+| `GET /api/live-matches` | – | `{matches: [...]}` real live/upcoming/completed matches (ESPN, cached) |
+| `GET /api/live-matches/:id/scorecard` | – | full batting/bowling scorecard, extras, fall of wickets |
+| `POST /api/live-matches/:id/predictions` `{team}` | fan | pick the winner (10 pts); changeable until completion |
+| `GET /api/live-matches/:id/predictions` | – | picks, poll counts and your pick |
+| `POST /api/live-matches/:id/ask` `{question}` | – | `{answer}` grounded in live score data, or a refusal |
+| `GET /api/matches` | – | `{matches: [...]}` demo match scoreboard state |
 | `GET /api/matches/:id` | – | `{match, recentBalls, leaderboard}` |
 | `GET /api/matches/:id/balls?since=<seq>` | – | `{balls: [...]}` — every ball after `seq`, in order |
 | `POST /api/matches/:id/predictions` `{innings, over, bucket}` | fan | `201`; `409` if locked or duplicate; bucket ∈ `0-5`, `6-10`, `11+` |
@@ -167,7 +179,7 @@ balancer with WebSocket support.
 npm test
 ```
 
-19 tests: the full HTTP/WS contract (auth, roles, locking, scoring, replay
+21 tests: the full HTTP/WS contract (auth, roles, locking, scoring, replay
 ordering, **50-client fan-out < 1s**, chat moderation + rate limit, grounded
 Ask + refusal, innings summaries, demo looping with continuing seq) plus unit
 tests for buckets/scoring, legal-ball accounting, extras, wickets, moderation
