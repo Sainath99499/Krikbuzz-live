@@ -780,7 +780,7 @@ export function createApp(options = {}) {
   app.use(express.static(PUBLIC_DIR, {
     maxAge: '1h',
     setHeaders(res, filePath) {
-      if (filePath.endsWith('sw.js') || filePath.endsWith('index.html')) {
+      if (/\.(js|css|html|webmanifest)$/.test(filePath)) {
         res.setHeader('Cache-Control', 'no-cache');
       }
     },
