@@ -1,0 +1,16 @@
+name: Keep Krikbuzz Live awake
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping health endpoint until 31 Dec 2026
+        run: |
+          if [ "$(date -u +%s)" -gt "$(date -u -d '2026-12-31 18:29:00' +%s)" ]; then
+            echo "Evaluation window over; skipping."
+            exit 0
+          fi
+          curl --fail --silent --max-time 90 https://krikbuzz-live-qxhm.onrender.com/api/health
